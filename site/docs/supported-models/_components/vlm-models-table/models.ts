@@ -136,4 +136,17 @@ export const VLM_MODELS: VLMModelType[] = [
       },
     ],
   },
+  {
+    architecture: 'Gemma3nForConditionalGeneration',
+    models: [
+      {
+        name: 'gemma3n',
+        loraSupport: false,
+        links: [
+          'https://huggingface.co/google/gemma-3n-E2B-it',
+          'https://huggingface.co/google/gemma-3n-E4B-it',
+        ],
+      },
+    ],
+  },
 ];

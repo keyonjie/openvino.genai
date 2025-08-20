@@ -105,6 +105,7 @@ model_ids = [
     "katuni4ka/tiny-random-qwen2vl",
     "katuni4ka/tiny-random-qwen2.5-vl",
     "katuni4ka/tiny-random-gemma3",
+    "katuni4ka/tiny-random-gemma3n",
 ]
 
 # On macOS, transformers<4.52 is required, but this causes gemma3 to fail
@@ -116,6 +117,18 @@ if sys.platform == "darwin":
             model_id,
             marks=pytest.mark.xfail(reason=GEMMA3_MACOS_XFAIL_REASON)
         ) if "gemma3" in model_id else model_id
+        for model_id in model_ids
+    ]
+
+# On macOS, transformers<4.52 is required, but this causes gemma3 to fail
+GEMMA3N_MACOS_XFAIL_REASON = "gemma3n not supported on macOS with older transformers"
+
+if sys.platform == "darwin":
+    model_ids = [
+        pytest.param(
+            model_id,
+            marks=pytest.mark.xfail(reason=GEMMA3N_MACOS_XFAIL_REASON)
+        ) if "gemma3n" in model_id else model_id
         for model_id in model_ids
     ]
 
@@ -459,6 +472,7 @@ def test_vlm_npu_no_exception(model_id, backend):
     unsupported_models = {
         "katuni4ka/tiny-random-internvl2",
         "katuni4ka/tiny-random-gemma3",
+        "katuni4ka/tiny-random-gemma3n",
     }
 
     if model_id in unsupported_models:
@@ -718,6 +732,7 @@ tag_inserted_by_template = [
     ("katuni4ka/tiny-random-qwen2vl", lambda idx: "<|vision_start|><|image_pad|><|vision_end|>"),
     ("katuni4ka/tiny-random-qwen2.5-vl", lambda idx: "<|vision_start|><|image_pad|><|vision_end|>"),
     ("katuni4ka/tiny-random-gemma3", lambda idx: "<start_of_image>"),
+    ("katuni4ka/tiny-random-gemma3n", lambda idx: "<start_of_image>"),
 ]
 
 image_id_ignorant =  tag_inserted_by_template + [
@@ -740,10 +755,15 @@ def model_and_tag(request):
     model_id, tag = request.param
     if sys.platform == "darwin" and "gemma3" in model_id:
         pytest.xfail(GEMMA3_MACOS_XFAIL_REASON)
+    if sys.platform == "darwin" and "gemma3n" in model_id:
+        pytest.xfail(GEMMA3N_MACOS_XFAIL_REASON)
     model = get_ov_model(model_id)
     backend = "PA"
     # TODO Remove when PA will be enabled for gemma3
     if model_id == "katuni4ka/tiny-random-gemma3":
+        backend = "SDPA"
+    # TODO Remove when PA will be enabled for gemma3n
+    if model_id == "katuni4ka/tiny-random-gemma3n":
         backend = "SDPA"
     vlm = VLMPipeline(model, "CPU", ATTENTION_BACKEND=backend)
     return vlm, tag
@@ -926,6 +946,8 @@ class TestImageTags:
         pytest.param("katuni4ka/tiny-random-qwen2.5-vl", image_links[0], (336, 336), "PA", marks=pytest.mark.xfail(reason="CVS-167316")),
         pytest.param("katuni4ka/tiny-random-gemma3", image_links[0], (32, 32), "SDPA", marks=pytest.mark.xfail(reason=GEMMA3_MACOS_XFAIL_REASON)) if sys.platform == "darwin" else pytest.param("katuni4ka/tiny-random-gemma3", image_links[0], (32, 32), "SDPA"),
         pytest.param("katuni4ka/tiny-random-gemma3", image_links[0], (32, 32), "PA", marks=pytest.mark.xfail(reason="CVS-171180")),
+        pytest.param("katuni4ka/tiny-random-gemma3n", image_links[0], (32, 32), "SDPA", marks=pytest.mark.xfail(reason=GEMMA3N_MACOS_XFAIL_REASON)) if sys.platform == "darwin" else pytest.param("katuni4ka/tiny-random-gemma3n", image_links[0], (32, 32), "SDPA"),
+        pytest.param("katuni4ka/tiny-random-gemma3n", image_links[0], (32, 32), "PA", marks=pytest.mark.xfail(reason="CVS-171180")),
     ],
 )
 def test_vlm_pipeline_match_optimum_preresized(model_id, image_link, target_size, backend):
@@ -954,6 +976,10 @@ def test_vlm_pipeline_match_optimum_preresized(model_id, image_link, target_size
 
     # Gemma3 input_ids has two bos tokens when running with optimum: one in chat template + "add_bos_token" is set to True in tokenizer_config.json
     if model.config.model_type == "gemma3":
+        processor.tokenizer.add_bos_token = False
+
+    # Gemma3n input_ids has two bos tokens when running with optimum: one in chat template + "add_bos_token" is set to True in tokenizer_config.json
+    if model.config.model_type == "gemma3n":
         processor.tokenizer.add_bos_token = False
 
     templated_prompt = processor.apply_chat_template(conversation,add_generation_prompt=True)

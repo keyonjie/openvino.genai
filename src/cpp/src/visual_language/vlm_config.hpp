@@ -19,6 +19,7 @@ enum class VLMModelType {
     QWEN2_VL,
     QWEN2_5_VL,
     GEMMA3,
+    GEMMA3N,
 };
 
 /// @brief A Configuration class passed to VLMPipeline and used to

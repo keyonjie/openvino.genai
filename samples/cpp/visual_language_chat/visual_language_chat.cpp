@@ -26,7 +26,11 @@ int main(int argc, char* argv[]) try {
         enable_compile_cache.insert({ov::cache_dir("vlm_cache")});
     }
     ov::genai::VLMPipeline pipe(argv[1], device, enable_compile_cache);
-
+#if 0
+    ov::AnyMap pipe_config;
+    pipe_config["ATTENTION_BACKEND"] = "PA";
+    ov::genai::VLMPipeline pipe(argv[1], device, pipe_config);
+#endif
     ov::genai::GenerationConfig generation_config;
     generation_config.max_new_tokens = 100;
 
